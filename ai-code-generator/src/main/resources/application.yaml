@@ -9,18 +9,17 @@ spring:
 server:
   port: 8080
 
-# Jira configuration (if using direct REST)
+
 jira:
   url: https://your-domain.atlassian.net
   email: your-email@example.com
   api-token: YOUR_API_TOKEN
 
-# AI service (LocalAI / Ollama)
 ai:
-  provider: localai   # or ollama
-  base-url: http://localhost:8080  # LocalAI default
-  # base-url: http://localhost:11434  # Ollama default
-  model: qwen2.5-coder:7b-instruct   # or codellama, deepseek-coder
+  provider: gemini
+  #base-url: http://localhost:11434
+  base-url: https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=AIzaSyB3DV74ZajdXR418oWhTs42_gWAORH3sO8
+  model: gemini-3-flash-preview
 
 logging:
   level:
