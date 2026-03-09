@@ -35,21 +35,18 @@ public class CodeGenerationService {
         List<FileEntry> springFiles;
 
         if (rootNodeSpring.isArray()) {
-            // The response is a direct JSON array, as expected.
             springFiles = mapper.convertValue(rootNodeSpring, new TypeReference<>() {});
         } else if (rootNodeSpring.isObject()) {
-            // 1. Check if the object itself is a single FileEntry (AI returned one object instead of an array)
             if (rootNodeSpring.has("filename") && rootNodeSpring.has("content")) {
                 springFiles = java.util.List.of(mapper.convertValue(rootNodeSpring, FileEntry.class));
             } else {
-                // 2. The response is a wrapper object, let's find the array within it.
                 JsonNode arrayNode = null;
                 var elements = rootNodeSpring.elements();
                 while(elements.hasNext()) {
                     JsonNode element = elements.next();
                     if (element.isArray()) {
                         arrayNode = element;
-                        break; // Use the first array found
+                        break;
                     }
                 }
                 if (arrayNode == null) throw new IOException("AI response was a JSON object but did not contain a JSON array. Response snippet: " + cleanSpringResponse.substring(0, Math.min(cleanSpringResponse.length(), 100)));
@@ -59,7 +56,6 @@ public class CodeGenerationService {
             throw new IOException("AI response was not a valid JSON array or an object containing an array.");
         }
 
-        // Similarly for React files (could also be multiple)
         String reactPrompt = buildReactPrompt(story, design);
         String reactResponse = aiService.generateCode(reactPrompt);
         String cleanResponse = sanitizeResponse(reactResponse);
@@ -68,21 +64,18 @@ public class CodeGenerationService {
         List<FileEntry> reactFiles;
 
         if (rootNode.isArray()) {
-            // The response is a direct JSON array, as expected.
             reactFiles = mapper.convertValue(rootNode, new TypeReference<>() {});
         } else if (rootNode.isObject()) {
-            // 1. Check if the object itself is a single FileEntry (AI returned one object instead of an array)
             if (rootNode.has("filename") && rootNode.has("content")) {
                 reactFiles = java.util.List.of(mapper.convertValue(rootNode, FileEntry.class));
             } else {
-                // 2. The response is a wrapper object, let's find the array within it.
                 JsonNode arrayNode = null;
                 var elements = rootNode.elements();
                 while(elements.hasNext()) {
                     JsonNode element = elements.next();
                     if (element.isArray()) {
                         arrayNode = element;
-                        break; // Use the first array found
+                        break;
                     }
                 }
                 if (arrayNode == null) throw new IOException("AI response was a JSON object but did not contain a JSON array. Response snippet: " + cleanResponse.substring(0, Math.min(cleanResponse.length(), 100)));
@@ -92,27 +85,54 @@ public class CodeGenerationService {
             throw new IOException("AI response was not a valid JSON array or an object containing an array.");
         }
 
+        String testPrompt = buildTestPrompt(story, design);
+        String testResponse = aiService.generateCode(testPrompt);
+        String cleanTestResponse = sanitizeResponse(testResponse);
 
-        // Save all files using FileStorageService
+        JsonNode rootNodeTest = mapper.readTree(cleanTestResponse);
+        List<FileEntry> testFiles;
+
+        if (rootNodeTest.isArray()) {
+            testFiles = mapper.convertValue(rootNodeTest, new TypeReference<>() {});
+        } else if (rootNodeTest.isObject()) {
+            if (rootNodeTest.has("filename") && rootNodeTest.has("content")) {
+                testFiles = java.util.List.of(mapper.convertValue(rootNodeTest, FileEntry.class));
+            } else {
+                JsonNode arrayNode = null;
+                var elements = rootNodeTest.elements();
+                while(elements.hasNext()) {
+                    JsonNode element = elements.next();
+                    if (element.isArray()) {
+                        arrayNode = element;
+                        break;
+                    }
+                }
+                if (arrayNode == null) throw new IOException("AI response was a JSON object but did not contain a JSON array. Response snippet: " + cleanTestResponse.substring(0, Math.min(cleanTestResponse.length(), 100)));
+                testFiles = mapper.convertValue(arrayNode, new TypeReference<>() {});
+            }
+        } else {
+            throw new IOException("AI response was not a valid JSON array or an object containing an array.");
+        }
+
+
         fileStorageService.saveFiles(springFiles, "spring");
         fileStorageService.saveFiles(reactFiles, "react");
+        fileStorageService.saveFiles(testFiles, "tests");
 
-        // Optionally, still return a summary for preview
         return GeneratedCode.builder()
                 .reactComponents("Generated " + reactFiles.size() + " files")
                 .springEntities("Generated " + springFiles.size() + " files")
+                .testCases("Generated " + testFiles.size() + " files")
                 .build();
     }
 
     private String sanitizeResponse(String response) {
         String result = response.trim();
-        // Remove markdown start block
         if (result.contains("```json")) {
             result = result.substring(result.indexOf("```json") + 7);
         } else if (result.contains("```")) {
             result = result.substring(result.indexOf("```") + 3);
         }
-        // Remove markdown end block
         if (result.contains("```")) {
             result = result.substring(0, result.lastIndexOf("```"));
         }
@@ -178,6 +198,40 @@ public class CodeGenerationService {
                                     {
                                         "filename" : "User.java",
                                         "content" : "import jakarta.persistence.*;\\n\\n..."
+                                    }
+                                ]
+        
+        """,
+                story.getSummary(),
+                story.getDescription(),
+                story.getAcceptanceCriteria(),
+                design.getDataFields()
+        );
+    }
+
+    private String buildTestPrompt(JiraStory story, DesignSpecification design) {
+        return String.format("""
+        You are a strict code generation API. Generate playwright test scripts for a full stack application based on:
+        User Story: %s
+        Description: %s
+        Acceptance Criteria: %s
+        Data Fields: %s
+        
+        STRICT OUTPUT RULES:
+                1. Return ONLY a valid raw JSON array.
+                2. Do NOT use Markdown formatting (no ```json or ```).
+                3. Do NOT include any conversational text, explanations, or preamble.
+                4. The response must be parseable by a standard JSON parser.
+       
+        Each element in the array must be an object with "filename" and "content".
+        Include test files for both frontend and backend. For backend, use JUnit and Mockito. For frontend, use Jest and React Testing Library.
+        The content should be the full test code.
+        
+                        Example Response:
+                                [
+                                    {
+                                        "filename" : "User.test.js",
+                                        "content" : "import React from 'react';\\n\\n..."
                                     }
                                 ]
         

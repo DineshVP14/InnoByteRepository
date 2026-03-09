@@ -10,4 +10,5 @@ public class GeneratedCode {
     private String springEntities;
     private String restControllers;
     private String apiClient;
+    private String testCases;
 }
