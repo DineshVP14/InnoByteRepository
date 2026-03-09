@@ -18,22 +18,27 @@ public class FileStorageService {
         Files.createDirectories(targetDirectory);
 
         for (FileEntry file : files) {
-                // 1. Trim filename to remove whitespace from AI, which can cause path issues.
-                String filename = file.getFilename().trim();
+            // 1. Trim filename to remove whitespace from AI.
+            String filename = file.getFilename().trim();
 
-                // 2. Perform a basic sanity check for path traversal characters.
-                if (filename.isEmpty() || filename.contains("..") || filename.contains("/") || filename.contains("\\")) {
-                    throw new SecurityException("Invalid filename (potential path traversal): " + file.getFilename());
-                }
-
-                Path destinationFile = targetDirectory.resolve(filename).normalize();
-
-                // 3. The most important check: ensure the resolved path is still inside the target directory.
-                if (!destinationFile.startsWith(targetDirectory)) {
-                    throw new SecurityException("Invalid filename (resolves outside target directory): " + file.getFilename());
-                }
-
-                Files.write(destinationFile, file.getContent().getBytes());
+            // 2. Basic security check for path traversal.
+            if (filename.isEmpty() || filename.contains("..")) {
+                throw new SecurityException("Invalid filename (potential path traversal): " + file.getFilename());
             }
+
+            Path destinationFile = targetDirectory.resolve(filename).normalize();
+
+            // 3. Ensure the resolved path is still inside the target directory.
+            if (!destinationFile.startsWith(targetDirectory)) {
+                throw new SecurityException("Invalid filename (resolves outside target directory): " + file.getFilename());
+            }
+
+            // 4. Create parent directories for the file.
+            if (destinationFile.getParent() != null) {
+                Files.createDirectories(destinationFile.getParent());
+            }
+
+            Files.write(destinationFile, file.getContent().getBytes());
         }
+    }
 }

@@ -7,18 +7,21 @@ spring:
       max-request-size: 10MB
 
 server:
-  port: 8080
+  port: 8081
 
 
 jira:
-  url: https://your-domain.atlassian.net
-  email: your-email@example.com
-  api-token: YOUR_API_TOKEN
+  url: https://alimansoors.atlassian.net
+  auth:
+    client-id: "oGXW81mDOvftb3VA26H6SMCDO9G8qCwx"
+    client-secret: ${JIRA_CLIENT_SECRET}
+    token-url: https://auth.atlassian.com/oauth/token
+    cloud-id: ${Cloud_id}
 
 ai:
   provider: gemini
   #base-url: http://localhost:11434
-  base-url: https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=AIzaSyB3DV74ZajdXR418oWhTs42_gWAORH3sO8
+  base-url: https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key={API_KEY}
   model: gemini-3-flash-preview
 
 logging:

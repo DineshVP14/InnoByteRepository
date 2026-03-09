@@ -3,6 +3,7 @@ package com.hackathon.ai_code_generator.service;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.core.JsonParser;
 import com.hackathon.ai_code_generator.dto.DesignSpecification;
 import com.hackathon.ai_code_generator.dto.FileEntry;
 import com.hackathon.ai_code_generator.dto.GeneratedCode;
@@ -25,6 +26,7 @@ public class CodeGenerationService {
 
     public GeneratedCode generateFullStack(JiraStory story, DesignSpecification design) throws IOException {
         ObjectMapper mapper = new ObjectMapper();
+        mapper.configure(JsonParser.Feature.ALLOW_UNQUOTED_CONTROL_CHARS, true);
 
         String springPrompt = buildSpringPrompt(story, design);
         String aiResponse = aiService.generateCode(springPrompt);
